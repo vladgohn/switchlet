@@ -54,7 +54,7 @@ Works with Windows, Mac and Linux PCs, NAS, servers, Raspberry Pi and anything e
 
 ## Without an agent
 
-Download [switchlet.zip](https://github.com/vladgohn/switchlet/releases/latest/download/switchlet.zip), unpack, start. It creates `devices.toml` (your devices) and `panel.toml` (the buttons) with examples. The format is described in [SKILL.md](skills/switchlet-setup/SKILL.md#config).
+Download `switchlet.zip` from [Releases](https://github.com/vladgohn/switchlet/releases/latest), unpack, start `switchlet.exe`. It creates `devices.toml` (your devices) and `panel.toml` (the buttons) with examples. The format is described in [SKILL.md](skills/switchlet-setup/SKILL.md#config).
 
 `panel.toml` can start programs. Do not use a file from a stranger without reading it.
 ## Status
