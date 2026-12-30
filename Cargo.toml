@@ -1,6 +1,6 @@
 [package]
 name = "switchlet"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Turn your PCs, NAS and other home devices on and off from one small panel on the Windows desktop"
 license = "MIT"
