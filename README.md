@@ -9,6 +9,8 @@ Turn your PCs, NAS and other home devices on and off from one small panel on the
 
 ![Switchlet panel](assets/panel.png)
 
+My panel: TURBO is a PC, MINI a Mac, MEGA a NAS, NANO a TV, DR a render service. Next to them an Xbox and its gamepad. The names are yours to choose.
+
 ## Problem
 
 Every device has its own app, remote or command. To wake a PC, put a Mac to sleep or check whether the NAS is on, you open a different tool each time.
