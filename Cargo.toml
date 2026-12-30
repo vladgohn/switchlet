@@ -1,0 +1,26 @@
+[package]
+name = "switchlet"
+version = "0.1.0"
+edition = "2021"
+description = "A tiny desktop remote control made of buttons"
+
+[features]
+# `switchlet render <state> <scale> <file.png>`, used only to compare with the reference images
+tools = ["tiny-skia/png-format"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[dependencies]
+resvg = { version = "0.51.0", default-features = false }
+serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
+tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd"] }
+toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_DirectWrite", "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_NetworkManagement_IpHelper", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Power", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+winresource = "0.1.34"
