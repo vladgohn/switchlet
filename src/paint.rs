@@ -23,7 +23,13 @@ embedded!(
     "laptop", "power", "apple", "power-sleep", "nas", "crown", "television",
     "timer-sand", "timer-sand-complete", "timer-sand-paused",
     "microsoft-xbox", "microsoft-xbox-controller", "microsoft-xbox-controller-off",
+    "server", "desktop-tower-monitor", "raspberry-pi", "router-wireless", "lightbulb", "linux",
+    "microsoft-windows", "printer", "speaker", "cctv", "power-plug",
 );
+
+pub fn has_icon(name: &str, folder: &Path) -> bool {
+    load_icon(name, folder, 24).is_some()
+}
 
 /// A file in the icons folder wins over the built-in icon.
 fn load_icon(name: &str, folder: &Path, size: i32) -> Option<Mask> {

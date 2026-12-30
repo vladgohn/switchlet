@@ -2,7 +2,9 @@
 name = "switchlet"
 version = "0.1.0"
 edition = "2021"
-description = "A tiny desktop remote control made of buttons"
+description = "Turn your PCs, NAS and other home devices on and off from one small panel on the Windows desktop"
+license = "MIT"
+repository = "https://github.com/vladgohn/switchlet"
 
 [features]
 # `switchlet render <state> <scale> <file.png>`, used only to compare with the reference images

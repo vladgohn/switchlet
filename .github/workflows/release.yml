@@ -1,0 +1,25 @@
+# Builds switchlet.zip for every version tag, so that nobody has to install Rust.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Pack and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory pack | Out-Null
+          Copy-Item target\release\switchlet.exe, skills\switchlet-setup\*, LICENSE pack
+          Copy-Item assets\icons\LICENSE pack\LICENSE-icons
+          Compress-Archive pack\* switchlet.zip
+          gh release create $env:GITHUB_REF_NAME switchlet.zip --title $env:GITHUB_REF_NAME --notes "Give the link of this repository to your AI agent, it does the setup."

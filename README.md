@@ -24,65 +24,43 @@ One button per device. The colour shows the state, a click changes it.
 | Amber | wait |
 | Red | failed, hover to see why |
 
+## Setup
+
+Give this to an AI agent that can run commands on your PC, for example Claude Code:
+
+```
+Set up https://github.com/vladgohn/switchlet for me
+```
+
+It installs the program, finds your devices, asks a few short questions and makes the buttons. Later just say "add my NAS" or "the TV has a new address".
+
+AI agents: start with [AGENTS.md](AGENTS.md).
+
 ## What it can do
 
-- Check a device: ping, TCP port, SSH command, any program
+- Show whether a device is on: ping, TCP port, SSH command, any program
 - Wake a device: Wake-on-LAN
 - Shut down, sleep, start or stop something: SSH command or any program
 - Protect a dangerous button with a second click
 
-Works with anything that answers on the network or has a command: Windows, Mac or Linux PC, NAS, server, Raspberry Pi.
+Works with Windows, Mac and Linux PCs, NAS, servers, Raspberry Pi and anything else that answers on the network or has a command.
 
 ## What it cannot do
 
 - Run on Mac or Linux. The panel is for Windows only
-- Find devices by itself. You write their addresses into a file
 - Control phones and tablets
-- Control a TV or a console by itself. That needs a separate script, not included
+- Control a TV, a console or a lamp out of the box. It shows whether they are on, more needs a script for that device
 - Show graphs, weather or a clock. It is a remote control, not a dashboard
 
-## Setup
+## Without an agent
 
-There is no ready download yet. Install [Rust](https://rustup.rs), then:
-
-```
-cargo build --release
-```
-
-Start `target\release\switchlet.exe`. It creates two files next to itself, with example devices and made-up addresses. Replace them with yours.
-
-`devices.toml`: what you have
-
-```toml
-[nas]
-ip = "192.0.2.10"
-mac = "00-00-5E-00-53-01"
-ssh = "user@nas"
-```
-
-`panel.toml`: what the buttons do
-
-```toml
-columns = [78]
-
-[[button]]
-id = "nas"
-at = [1, 1]
-icon = "nas"
-label = "NAS"
-check = { ping = ["{nas.ip}"] }
-on = { wake_on_lan = ["{nas.mac}"] }
-off = { ssh = "{nas.ssh}", command = "sudo poweroff" }
-```
-
-Save, and the panel updates in a few seconds. SSH must work with a key, without a password.
+Download [switchlet.zip](https://github.com/vladgohn/switchlet/releases/latest/download/switchlet.zip), unpack, start. It creates `devices.toml` (your devices) and `panel.toml` (the buttons) with examples. The format is described in [SKILL.md](skills/switchlet-setup/SKILL.md#config).
 
 `panel.toml` can start programs. Do not use a file from a stranger without reading it.
-
 ## Status
 
 Made for my own devices and shared as is. Need another device type? Open an issue. If there is interest, I may add it.
 
-## Icons
+## Licence
 
-[Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, [licence](assets/icons/LICENSE).
+[MIT](LICENSE). Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, [licence](assets/icons/LICENSE).

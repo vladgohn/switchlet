@@ -371,11 +371,14 @@ mod tests {
     }
 
     #[test]
-    fn the_readme_example_is_valid() {
-        let readme = include_str!("../README.md").replace("\r\n", "\n");
-        let blocks: Vec<&str> = readme.split("```toml\n").skip(1).map(|b| b.split("```").next().unwrap()).collect();
+    fn the_skill_example_is_valid() {
+        let skill = include_str!("../skills/switchlet-setup/SKILL.md").replace("\r\n", "\n");
+        let blocks: Vec<&str> = skill.split("```toml\n").skip(1).map(|b| b.split("```").next().unwrap()).collect();
         let config = parse(blocks[1], blocks[0], Path::new("")).unwrap();
-        assert!(config.buttons[0].on.is_some() && config.buttons[0].off.is_some());
+        assert!(config.buttons.iter().flat_map(|b| &b.icon).all(|i| crate::paint::has_icon(i, Path::new(""))));
+        // The skill promises: whatever turns a device off has a guard, except sleep.
+        assert!(config.buttons.iter().all(|b| b.off.is_none()));
+        assert!(config.buttons.iter().filter(|b| b.tip == "Shut down").all(|b| b.guard.is_some()));
     }
     #[test]
     fn mistakes_name_the_line_or_the_button() {
