@@ -19,7 +19,8 @@ use windows::core::{w, HSTRING};
 use windows::Win32::UI::Shell::IsUserAnAdmin;
 use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR};
 
-const EXAMPLE: &str = include_str!("../assets/example.toml");
+const PANEL: &str = include_str!("../assets/example/panel.toml");
+const DEVICES: &str = include_str!("../assets/example/devices.toml");
 
 fn main() {
     if let Err(error) = start() {
@@ -49,12 +50,14 @@ fn start() -> Result<(), String> {
         return Err("Do not run as administrator".into());
     }
     log::open(folder.join("switchlet.log"));
-    let file = folder.join("panel.toml");
-    if !file.exists() {
-        std::fs::write(&file, EXAMPLE).map_err(|e| format!("panel.toml: {e}"))?;
+    if !folder.join("panel.toml").exists() {
+        for (name, text) in [("devices.toml", DEVICES), ("panel.toml", PANEL)] {
+            if !folder.join(name).exists() {
+                std::fs::write(folder.join(name), text).map_err(|e| format!("{name}: {e}"))?;
+            }
+        }
     }
-    let text = std::fs::read_to_string(&file).map_err(|e| format!("panel.toml: {e}"))?;
-    let panel = panel::Panel::new(config::parse(&text, &folder).map_err(|e| format!("panel.toml, {e}"))?);
+    let panel = panel::Panel::new(config::load(&folder)?);
 
     // `switchlet --offset 229`: first position, logical px from the left edge. A position set by dragging wins.
     let place = place::Place::load(&folder.join("position.txt")).unwrap_or_else(|| place::Place {
@@ -72,7 +75,7 @@ fn start() -> Result<(), String> {
 #[cfg(feature = "tools")]
 fn render(mut painter: paint::Painter, state: &str, scale: f32, file: &str) -> Result<(), String> {
     use device::Seen;
-    let mut panel = panel::Panel::new(config::parse(EXAMPLE, "".as_ref())?);
+    let mut panel = panel::Panel::new(config::parse(PANEL, DEVICES, "".as_ref())?);
     let on = matches!(state, "on" | "hover-turbo");
     for device in &mut panel.devices {
         device.set(if on { Seen::On } else { Seen::Off });

@@ -1,10 +1,22 @@
 //! panel.toml: what the buttons are, how to check them and what a click does.
+//! devices.toml: facts about the devices. `{name.key}` in panel.toml is replaced by them.
 
 use crate::action::{self, Action};
 use crate::check::{ssh, Check};
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
+
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "expected \"text\" or [\"text\", \"text\"]")]
+enum Fact {
+    One(String),
+    /// Filled in with commas between.
+    Many(Vec<String>),
+}
+
+type Devices = HashMap<String, HashMap<String, Fact>>;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -153,12 +165,55 @@ pub struct Config {
     pub streams: Vec<Vec<String>>,
 }
 
-/// `{app}` in programs and arguments is the folder of Switchlet.
-pub fn parse(text: &str, app: &Path) -> Result<Config, String> {
-    let file: File = toml::from_str(text).map_err(|e| {
+/// Reads both files from the folder of Switchlet.
+pub fn load(folder: &Path) -> Result<Config, String> {
+    let read = |name| std::fs::read_to_string(folder.join(name)).map_err(|e| format!("{name}: {e}"));
+    parse(&read("panel.toml")?, &read("devices.toml")?, folder)
+}
+
+fn toml<T: serde::de::DeserializeOwned>(name: &str, text: &str) -> Result<T, String> {
+    toml::from_str(text).map_err(|e| {
         let line = e.span().map_or(1, |s| text[..s.start].matches('\n').count() + 1);
-        format!("line {line}: {}", e.message())
-    })?;
+        format!("{name}, line {line}: {}", e.message())
+    })
+}
+
+/// Replaces every `{name.key}`. Works on the text, so the line numbers in later errors stay right.
+fn fill(text: &str, devices: &Devices) -> Result<String, String> {
+    let word = |w: &str| {
+        w.starts_with(|c: char| c.is_ascii_alphabetic()) && w.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))
+    };
+    let mut filled = String::with_capacity(text.len());
+    for (index, line) in text.split_inclusive('\n').enumerate() {
+        let mut rest = line;
+        while let Some(open) = rest.find('{').filter(|_| !line.trim_start().starts_with('#')) {
+            filled.push_str(&rest[..open]);
+            rest = &rest[open..];
+            let name = rest.find('}').map(|close| &rest[1..close]);
+            let Some((device, key)) = name.and_then(|n| n.split_once('.')).filter(|(d, k)| word(d) && word(k)) else {
+                filled.push('{');
+                rest = &rest[1..];
+                continue;
+            };
+            let fact = match devices.get(device).and_then(|d| d.get(key)) {
+                Some(Fact::One(text)) => text.clone(),
+                Some(Fact::Many(texts)) => texts.join(","),
+                None => return Err(format!("panel.toml, line {}: no {device}.{key} in devices.toml", index + 1)),
+            };
+            if fact.chars().any(char::is_control) {
+                return Err(format!("devices.toml: {device}.{key} must be one line"));
+            }
+            filled.push_str(&fact.replace('\\', "\\\\").replace('"', "\\\""));
+            rest = &rest[device.len() + key.len() + 3..];
+        }
+        filled.push_str(rest);
+    }
+    Ok(filled)
+}
+
+/// `{app}` in programs and arguments is the folder of Switchlet.
+pub fn parse(panel: &str, devices: &str, app: &Path) -> Result<Config, String> {
+    let file: File = toml("panel.toml", &fill(panel, &toml("devices.toml", devices)?)?)?;
     let app = app.to_string_lossy();
     let expand = |args: Vec<String>| args.into_iter().map(|a| a.replace("{app}", &app)).collect::<Vec<_>>();
     let ids: Vec<String> = file.button.iter().map(|b| b.id.clone()).collect();
@@ -260,7 +315,7 @@ fn source(c: CheckText, expand: &impl Fn(Vec<String>) -> Vec<String>) -> Result<
 
 fn action(a: ActionText, expand: &impl Fn(Vec<String>) -> Vec<String>) -> Result<Action, String> {
     if let Some(macs) = a.wake_on_lan {
-        return macs.iter().map(|m| action::mac(m).ok_or(format!("bad MAC {m}"))).collect::<Result<_, _>>().map(Action::Wake);
+        return macs.iter().flat_map(|m| m.split(',')).map(|m| action::mac(m.trim()).ok_or(format!("bad MAC {m}"))).collect::<Result<_, _>>().map(Action::Wake);
     }
     let (program, args) = match (a.ssh, a.run) {
         (Some(host), None) => ssh(&host, &a.command.ok_or("ssh needs a command")?),
@@ -273,21 +328,58 @@ fn action(a: ActionText, expand: &impl Fn(Vec<String>) -> Vec<String>) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
-    pub const EXAMPLE: &str = include_str!("../assets/example.toml");
+    const PANEL: &str = include_str!("../assets/example/panel.toml");
+    const DEVICES: &str = include_str!("../assets/example/devices.toml");
 
     fn error(text: &str) -> String {
-        parse(text, Path::new("C:\\app")).err().unwrap()
+        parse(text, "", Path::new("C:\\app")).err().unwrap()
+    }
+
+    fn filled(text: &str, devices: &str) -> Result<String, String> {
+        fill(text, &toml("devices.toml", devices)?)
+    }
+
+    #[test]
+    fn device_facts_are_filled_in() {
+        let devices = "[a]\nip = \"192.0.2.1\"\nmac = [\"1\", \"2\"]\nusb = 'A\\B\"'\n";
+        assert_eq!(filled("x = \"{a.ip}:3001 {a.mac}\"", devices).unwrap(), "x = \"192.0.2.1:3001 1,2\"");
+        assert_eq!(filled("x = \"{a.usb}\"", devices).unwrap(), "x = \"A\\\\B\\\"\"");
+        // Everything else in braces stays as it is.
+        for text in ["{app}\\x {} {", "x = { ping = [\"1.2.3.4\"] }", "# {b.ip}\n", "{ $_.Name }"] {
+            assert_eq!(filled(text, devices).unwrap(), text);
+        }
+    }
+
+    #[test]
+    fn a_missing_device_names_the_line() {
+        assert_eq!(filled("\n\"{b.ip}\"", "").unwrap_err(), "panel.toml, line 2: no b.ip in devices.toml");
+        assert!(filled("", "[a]\nip = 5\n").unwrap_err().starts_with("devices.toml, line 2:"));
+        assert!(filled("\"{a.ip}\"", "[a]\nip = \"1\\n2\"\n").unwrap_err().contains("one line"));
+    }
+
+    #[test]
+    fn a_list_of_macs_wakes_each() {
+        let text = "columns = [10]\n[[button]]\nid = \"a\"\nat = [1, 1]\non = { wake_on_lan = [\"{t.mac}\"] }\n";
+        let config = parse(text, "[t]\nmac = [\"00-00-5E-00-53-01\", \"00-00-5E-00-53-02\"]\n", Path::new("")).unwrap();
+        assert!(matches!(&config.buttons[0].on, Some(Action::Wake(macs)) if macs.len() == 2));
     }
 
     #[test]
     fn the_example_is_valid() {
-        let config = parse(EXAMPLE, Path::new("C:\\app")).unwrap();
+        let config = parse(PANEL, DEVICES, Path::new("C:\\app")).unwrap();
         assert_eq!((config.buttons.len(), config.rows, config.streams.len()), (9, 3, 1));
     }
 
     #[test]
+    fn the_readme_example_is_valid() {
+        let readme = include_str!("../README.md").replace("\r\n", "\n");
+        let blocks: Vec<&str> = readme.split("```toml\n").skip(1).map(|b| b.split("```").next().unwrap()).collect();
+        let config = parse(blocks[1], blocks[0], Path::new("")).unwrap();
+        assert!(config.buttons[0].on.is_some() && config.buttons[0].off.is_some());
+    }
+    #[test]
     fn mistakes_name_the_line_or_the_button() {
-        assert!(error("columns = [10]\n[[button]]\nid = \"a\"\nat = [1, 1]\ncolour = 3\n").starts_with("line 5:"));
+        assert!(error("columns = [10]\n[[button]]\nid = \"a\"\nat = [1, 1]\ncolour = 3\n").starts_with("panel.toml, line 5:"));
         assert!(error("columns = [10]\n[[button]]\nid = \"a\"\nat = [1, 2]\n").contains("a: outside the grid"));
         assert!(error("columns = [10]\n[[button]]\nid = \"a\"\nat = [1, 1]\nneeds = \"b\"\n").contains("no button 'b'"));
         assert!(error("columns = [10]\n[[button]]\nid = \"a\"\nat = [1, 1]\non = { wake_on_lan = [\"12\"] }\n").contains("bad MAC"));
@@ -296,6 +388,6 @@ mod tests {
     #[test]
     fn app_folder_is_filled_in() {
         let text = "columns = [10]\nstream = [[\"{app}\\\\x.exe\", \"a\"]]\n[[button]]\nid = \"a\"\nat = [1, 1]\n";
-        assert_eq!(parse(text, Path::new("C:\\app")).unwrap().streams[0][0], "C:\\app\\x.exe");
+        assert_eq!(parse(text, "", Path::new("C:\\app")).unwrap().streams[0][0], "C:\\app\\x.exe");
     }
 }

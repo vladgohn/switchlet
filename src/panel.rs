@@ -268,7 +268,7 @@ mod tests {
     use super::*;
 
     fn panel(seen: Seen) -> Panel {
-        let config = crate::config::parse(include_str!("../assets/example.toml"), "C:\\app".as_ref()).unwrap();
+        let config = crate::config::parse(include_str!("../assets/example/panel.toml"), include_str!("../assets/example/devices.toml"), "C:\\app".as_ref()).unwrap();
         let mut p = Panel::new(config);
         p.devices.iter_mut().for_each(|d| d.set(seen));
         p

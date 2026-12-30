@@ -1,0 +1,20 @@
+# Facts about your devices. panel.toml uses them as {name.key}. No passwords here.
+
+[turbo]
+host = "turbo"
+ip = "192.0.2.39"
+mac = ["00-00-5E-00-53-02", "00-00-5E-00-53-03"]
+ssh = "user@turbo"
+
+[mini]
+ip = "192.0.2.47"
+mac = "00-00-5E-00-53-04"
+ssh = "mini"
+
+[mega]
+host = "MEGA"
+ip = "192.0.2.82"
+mac = "00-00-5E-00-53-01"
+
+[nano]
+ip = "192.0.2.97"

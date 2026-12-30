@@ -32,6 +32,7 @@ const MENU_CORNER: usize = 1;
 const MENU_QUIT: usize = 2;
 const MENU_CONFIG: usize = 3;
 const MENU_LOG: usize = 4;
+const MENU_DEVICES: usize = 5;
 
 struct Press {
     spot: Option<Spot>,
@@ -48,8 +49,8 @@ struct State {
     folder: PathBuf,
     /// Counts loaded configs, so answers to an older one are thrown away.
     generation: u32,
-    config_time: Option<SystemTime>,
-    /// What is wrong with panel.toml. The last good one stays in use.
+    config_time: Option<[SystemTime; 2]>,
+    /// What is wrong with panel.toml or devices.toml. The last good one stays in use.
     config_error: Option<String>,
     streams: Vec<Stream>,
     /// Last logged state of every button.
@@ -186,8 +187,9 @@ unsafe fn tool(hwnd: HWND, tooltip: HWND, message: u32, text: &str) {
     SendMessageW(tooltip, message, None, Some(LPARAM(&info as *const _ as isize)));
 }
 
-fn modified(folder: &Path) -> Option<SystemTime> {
-    std::fs::metadata(folder.join("panel.toml")).and_then(|m| m.modified()).ok()
+fn modified(folder: &Path) -> Option<[SystemTime; 2]> {
+    let time = |name| std::fs::metadata(folder.join(name)).and_then(|m| m.modified()).ok();
+    Some([time("panel.toml")?, time("devices.toml")?])
 }
 
 /// Hands an answer to the window from any thread.
@@ -326,7 +328,8 @@ unsafe extern "system" fn procedure(hwnd: HWND, message: u32, w: WPARAM, l: LPAR
 
 unsafe fn menu(hwnd: HWND) {
     let Ok(menu) = CreatePopupMenu() else { return };
-    let _ = AppendMenuW(menu, MF_STRING, MENU_CONFIG, w!("Config"));
+    let _ = AppendMenuW(menu, MF_STRING, MENU_CONFIG, w!("Panel"));
+    let _ = AppendMenuW(menu, MF_STRING, MENU_DEVICES, w!("Devices"));
     let _ = AppendMenuW(menu, MF_STRING, MENU_LOG, w!("Log"));
     let _ = AppendMenuW(menu, MF_STRING, MENU_CORNER, w!("Corner"));
     let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit"));
@@ -338,6 +341,7 @@ unsafe fn menu(hwnd: HWND) {
     let file = |name: &str| with(|s| s.folder.join(name).to_string_lossy().into_owned());
     match chosen.0 as usize {
         MENU_CONFIG => file("panel.toml").iter().for_each(|f| open(f)),
+        MENU_DEVICES => file("devices.toml").iter().for_each(|f| open(f)),
         MENU_LOG => file("switchlet.log").iter().for_each(|f| open(f)),
         MENU_CORNER => {
             with(|s| {
@@ -397,15 +401,14 @@ impl State {
         }
     }
 
-    /// Takes a changed panel.toml into use. Waits while something is starting or stopping.
+    /// Takes a changed panel.toml or devices.toml into use. Waits while something is starting or stopping.
     fn reload(&mut self, hwnd: HWND) {
         let time = modified(&self.folder);
         if time.is_none() || time == self.config_time || self.panel.busy() {
             return;
         }
         self.config_time = time;
-        let text = std::fs::read_to_string(self.folder.join("panel.toml")).unwrap_or_default();
-        match config::parse(&text, &self.folder) {
+        match config::load(&self.folder) {
             Ok(config) => {
                 self.panel = Panel::new(config);
                 self.generation += 1;
