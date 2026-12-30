@@ -14,6 +14,7 @@ use windows::core::{w, Result, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows::Win32::UI::Controls::*;
@@ -149,12 +150,26 @@ pub fn run(panel: Panel, painter: Painter, place: Place, folder: PathBuf) -> Res
     Ok(())
 }
 
+/// Icon number in this program, see build.rs: black on a light taskbar, otherwise white.
+unsafe fn tray_icon() -> usize {
+    let (mut light, mut size) = (0u32, 4u32);
+    let _ = RegGetValueW(
+        HKEY_CURRENT_USER,
+        w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+        w!("SystemUsesLightTheme"),
+        RRF_RT_REG_DWORD,
+        None,
+        Some(&mut light as *mut _ as _),
+        Some(&mut size),
+    );
+    if light == 1 { 3 } else { 2 }
+}
+
 unsafe fn tray(hwnd: HWND, action: NOTIFY_ICON_MESSAGE) {
     let dpi = GetDpiForSystem();
     let (w, h) = (GetSystemMetricsForDpi(SM_CXSMICON, dpi), GetSystemMetricsForDpi(SM_CYSMICON, dpi));
     let module: Option<HINSTANCE> = GetModuleHandleW(PCWSTR::null()).ok().map(Into::into);
-    // Icon number 1 of this program, see build.rs.
-    let icon = LoadImageW(module, PCWSTR(1 as _), IMAGE_ICON, w, h, LR_SHARED).unwrap_or_default();
+    let icon = LoadImageW(module, PCWSTR(tray_icon() as _), IMAGE_ICON, w, h, LR_SHARED).unwrap_or_default();
     let mut data = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
         hWnd: hwnd,
@@ -315,6 +330,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, message: u32, w: WPARAM, l: LPAR
                 s.drawn.0.clear(); // draw again even if no button changed
                 s.refresh(hwnd);
             });
+            tray(hwnd, NIM_MODIFY); // the theme or the scale may be new
         }
         WM_DESTROY => {
             tray(hwnd, NIM_DELETE);

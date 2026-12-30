@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/switchlet-white.svg">
+  <img src="assets/switchlet.svg" width="96" alt="Switchlet icon">
+</picture>
+
 # Switchlet
 
 Turn your PCs, NAS and other home devices on and off from one small panel on the Windows desktop.
