@@ -26,6 +26,15 @@ One button per device. The colour shows the state, a click changes it.
 | Amber | wait |
 | Red | failed, hover to see why |
 
+## Use cases
+
+- Wake a gaming PC from a laptop
+- Shut down another computer without getting up
+- See whether the NAS is running, and wake it
+- Put a Mac mini to sleep from Windows
+- Start and stop a service on a home or render server
+- Replace a Rainmeter skin made for power buttons
+
 ## Setup
 
 Give this to an AI agent that can run commands on your PC, for example Claude Code:
@@ -47,6 +56,18 @@ AI agents: start with [AGENTS.md](AGENTS.md).
 
 Works with Windows, Mac and Linux PCs, NAS, servers, Raspberry Pi and anything else that answers on the network or has a command.
 
+## Facts
+
+| | |
+|---|---|
+| Program | one 1.7 MB file, no installer |
+| Memory | about 6 MB |
+| CPU | about 0.2% of one core |
+| Needs | Windows 10 or 11. No Rust, no .NET, no administrator rights |
+| Network | no cloud, no account, no open port. It talks only to the devices you list |
+
+Memory and CPU: measured on Windows 11 with 9 buttons and live checks. Programs that a button starts, such as SSH, are not included.
+
 ## What it cannot do
 
 - Run on Mac or Linux. The panel is for Windows only
@@ -59,6 +80,7 @@ Works with Windows, Mac and Linux PCs, NAS, servers, Raspberry Pi and anything e
 Download `switchlet.zip` from [Releases](https://github.com/vladgohn/switchlet/releases/latest), unpack, start `switchlet.exe`. It creates `devices.toml` (your devices) and `panel.toml` (the buttons) with examples. The format is described in [SKILL.md](skills/switchlet-setup/SKILL.md#config).
 
 `panel.toml` can start programs. Do not use a file from a stranger without reading it.
+
 ## Status
 
 Made for my own devices and shared as is. Need another device type? Open an issue. If there is interest, I may add it.
